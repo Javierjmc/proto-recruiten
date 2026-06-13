@@ -5,6 +5,7 @@ import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
 import ServiceSelector, { type ServiceOption } from '@/components/forms/ServiceSelector';
 import heroImg from '@/assets/hero.png';
+import { createLead } from '@/lib/leads';
 
 const SERVICE_OPTIONS: ServiceOption[] = [
   {
@@ -65,11 +66,10 @@ export default function FormView() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
     const nuevoLead = {
-      id: Date.now(),
       cliente_nombre: formData.nombre,
       email: formData.email,
       telefono: formData.telefono,
@@ -77,7 +77,6 @@ export default function FormView() {
       tipo_servicio: formData.tipo_servicio,
       mensaje: formData.mensaje,
       estado: 'Nuevo Lead',
-      candidatos: [],
       intentos: 1,
       presupuesto: '',
       skills_must: '',
@@ -85,8 +84,7 @@ export default function FormView() {
       responsabilidades: ''
     };
 
-    const pipelineActual = JSON.parse(localStorage.getItem('pipeline_reclutamiento') || '[]');
-    localStorage.setItem('pipeline_reclutamiento', JSON.stringify([nuevoLead, ...pipelineActual]));
+    await createLead(nuevoLead);
 
     setEnviado(true);
     setFormData({ nombre: '', email: '', telefono: '', empresa: '', tipo_servicio: DEFAULT_SERVICE, mensaje: '' });

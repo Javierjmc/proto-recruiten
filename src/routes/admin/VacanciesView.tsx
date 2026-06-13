@@ -5,6 +5,7 @@ import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
+import { fetchLeads, updateLead, upsertCandidates } from '@/lib/leads';
 
 export default function VacanciesView() {
   const [procesos, setProcesos] = useState<any[]>([]);
@@ -14,9 +15,9 @@ export default function VacanciesView() {
   const [nombreCand, setNombreCand] = useState('');
   const [contactoCand, setContactoCand] = useState('');
 
-  const cargarDatos = () => {
-    const datosLocales = localStorage.getItem('pipeline_reclutamiento');
-    setProcesos(datosLocales ? JSON.parse(datosLocales) : []);
+  const cargarDatos = async () => {
+    const leads = await fetchLeads();
+    setProcesos(leads);
   };
 
   useEffect(() => {
@@ -39,42 +40,41 @@ export default function VacanciesView() {
   const vacantesPrimerIntento = procesos.filter((p) => p.estado === 'En Búsqueda');
   const vacantesSegundoIntento = procesos.filter((p) => p.estado === 'Reclutamiento - Segundo Intento');
 
-  const agregarCandidato = (e: FormEvent, leadId: number) => {
+  const agregarCandidato = async (e: FormEvent, leadId: number) => {
     e.preventDefault();
     if (!nombreCand.trim() || !contactoCand.trim()) return;
 
-    const pipelineActualizado = procesos.map((lead) => {
-      if (lead.id === leadId) {
-        const listaActualizada = [
-          ...(lead.candidatos || []),
-          {
-            nombre: nombreCand,
-            contacto: contactoCand,
-            status_decision: 'pendiente'
-          }
-        ];
+    const lead = procesos.find(l => l.id === leadId);
+    if (!lead) return;
 
-        const nuevoEstado = listaActualizada.length >= 3 ? 'Perfiles Listos' : lead.estado;
-
-        return {
-          ...lead,
-          candidatos: listaActualizada,
-          estado: nuevoEstado
-        };
+    const listaActualizada = [
+      ...(lead.candidatos || []),
+      {
+        nombre: nombreCand,
+        contacto: contactoCand,
+        status_decision: 'pendiente'
       }
-      return lead;
+    ];
+
+    const nuevoEstado = listaActualizada.length >= 3 ? 'Perfiles Listos' : lead.estado;
+
+    const updated = await updateLead(leadId, {
+      candidatos: listaActualizada,
+      estado: nuevoEstado
     });
 
-    localStorage.setItem('pipeline_reclutamiento', JSON.stringify(pipelineActualizado));
+    if (updated) {
+      await upsertCandidates(leadId, listaActualizada);
+      setProcesos(procesos.map(l => l.id === leadId ? updated : l));
+      
+      const leadRevisado = procesos.find(l => l.id === leadId);
+      if (leadRevisado && leadRevisado.candidatos.length >= 3) {
+        setLeadAbierto(null);
+      }
+    }
 
     setNombreCand('');
     setContactoCand('');
-    setProcesos(pipelineActualizado);
-
-    const leadRevisado = pipelineActualizado.find(l => l.id === leadId);
-    if (leadRevisado && leadRevisado.candidatos.length >= 3) {
-      setLeadAbierto(null);
-    }
   };
 
   return (

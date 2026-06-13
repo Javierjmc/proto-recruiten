@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import Badge from '@/components/ui/Badge';
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
+import { fetchLeads } from '@/lib/leads';
 
 export default function ClientsView() {
   const [clientes, setClientes] = useState<any[]>([]);
 
   useEffect(() => {
-    const datos = localStorage.getItem('pipeline_reclutamiento');
-    if (datos) {
-      const todos = JSON.parse(datos);
+    const cargarClientes = async () => {
+      const todos = await fetchLeads();
       setClientes(todos.filter((l: any) => l.estado === 'Contratado'));
-    }
+    };
+    cargarClientes();
   }, []);
 
   return (

@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import Badge from '@/components/ui/Badge';
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
+import { fetchLeads } from '@/lib/leads';
 
 export default function TalentPoolView() {
   const [bancoTalento, setBancoTalento] = useState<any[]>([]);
 
   useEffect(() => {
-    const datos = localStorage.getItem('pipeline_reclutamiento');
-    if (datos) {
-      const todosLosLeads = JSON.parse(datos);
+    const cargarBancoTalento = async () => {
+      const todosLosLeads = await fetchLeads();
       const descartadosAcumulados: any[] = [];
 
       todosLosLeads.forEach((lead: any) => {
@@ -26,7 +26,8 @@ export default function TalentPoolView() {
         }
       });
       setBancoTalento(descartadosAcumulados);
-    }
+    };
+    cargarBancoTalento();
   }, []);
 
   return (

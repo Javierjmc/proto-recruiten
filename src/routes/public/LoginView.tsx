@@ -3,31 +3,31 @@ import { useNavigate } from 'react-router';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
+import { useAuth } from '@/lib/auth';
 import heroImg from '@/assets/hero.png';
-
-const STATIC_EMAIL = 'admin@gtc.com';
-const STATIC_PASSWORD = 'admin123';
 
 export default function LoginView() {
   const navigate = useNavigate();
+  const { login, loading: authLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: FormEvent) => {
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    if (email === STATIC_EMAIL && password === STATIC_PASSWORD) {
-      localStorage.setItem('admin_session', 'active');
-      navigate('/dashboard');
+    const result = await login(email, password);
+    setLoading(false);
+
+    if (result.error) {
+      setError(result.error);
       return;
     }
 
-    setError('Credenciales inválidas. Intenta nuevamente.');
-    setLoading(false);
+    navigate('/dashboard');
   };
 
   return (
@@ -124,14 +124,21 @@ export default function LoginView() {
                 variant="primary"
                 size="lg"
                 fullWidth
-                disabled={loading}
+                disabled={loading || authLoading}
               >
-                {loading ? 'Verificando…' : 'Iniciar sesión'}
+                {loading || authLoading ? 'Verificando…' : 'Iniciar sesión'}
               </Button>
 
-              <p className="pt-2 text-center text-xs text-[var(--color-muted)]">
-                Acceso demo: <span className="font-mono font-semibold text-[var(--color-text)]">admin@gtc.com</span> / <span className="font-mono font-semibold text-[var(--color-text)]">admin123</span>
-              </p>
+              <div className="mt-6 p-4 rounded-lg bg-[var(--color-muted)] text-xs space-y-2">
+                <p className="font-semibold text-[var(--color-text)]">Credenciales de prueba:</p>
+                <div className="space-y-1 font-mono text-[var(--color-muted)]">
+                  <p>admin@proto-recruiten.local / admin123 (Admin - Ventas)</p>
+                  <p>rrhh@proto-recruiten.local / rrhh123 (Manager - RRHH)</p>
+                  <p>contabilidad@proto-recruiten.local / contabilidad123 (Member - Contabilidad)</p>
+                  <p>marketing@proto-recruiten.local / marketing123 (Member - Marketing)</p>
+                  <p>calidad@proto-recruiten.local / calidad123 (Member - Calidad)</p>
+                </div>
+              </div>
             </form>
           </Card>
         </div>

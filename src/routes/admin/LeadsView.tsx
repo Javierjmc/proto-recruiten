@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import Textarea from '@/components/ui/Textarea';
+import { fetchLeads, createLead, updateLead, upsertCandidates } from '@/lib/leads';
 
 export default function LeadsView() {
   const [leads, setLeads] = useState<any[]>([]);
@@ -27,21 +28,20 @@ export default function LeadsView() {
   const [responsabilidades, setResponsabilidades] = useState('');
   const [presupuesto, setPresupuesto] = useState('');
 
-  const cargarLeads = () => {
-    const almacenados = localStorage.getItem('pipeline_reclutamiento');
-    setLeads(almacenados ? JSON.parse(almacenados) : []);
+  const cargarLeads = async () => {
+    const leads = await fetchLeads();
+    setLeads(leads);
   };
 
   useEffect(() => {
     cargarLeads();
   }, []);
 
-  const crearLeadComercial = (e: FormEvent) => {
+  const crearLeadComercial = async (e: FormEvent) => {
     e.preventDefault();
     if (!nuevaEmpresa || !contactoCliente || !skillsMust || !presupuesto) return;
 
     const nuevoRegistro = {
-      id: Date.now(),
       empresa: nuevaEmpresa,
       cliente_nombre: 'Registro Manual',
       telefono: contactoCliente,
@@ -54,39 +54,34 @@ export default function LeadsView() {
       presupuesto: presupuesto,
       estado: 'En Búsqueda',
       intentos: 1,
-      candidatos: []
     };
 
-    const listaActualizada = [nuevoRegistro, ...leads];
-    localStorage.setItem('pipeline_reclutamiento', JSON.stringify(listaActualizada));
-    setLeads(listaActualizada);
+    const created = await createLead(nuevoRegistro);
+    if (created) {
+      setLeads([created, ...leads]);
+    }
 
     setNuevaEmpresa(''); setContactoCliente(''); setSkillsMust('');
     setSkillsNice(''); setResponsabilidades(''); setPresupuesto('');
     setMostrarModalManual(false);
   };
 
-  const guardarCalificacionWeb = (e: FormEvent) => {
+  const guardarCalificacionWeb = async (e: FormEvent) => {
     e.preventDefault();
     if (!leadParaCalificar || !calificarPresupuesto || !calificarMust) return;
 
-    const pipelineActualizado = leads.map((l) => {
-      if (l.id === leadParaCalificar.id) {
-        return {
-          ...l,
-          presupuesto: calificarPresupuesto,
-          skills_must: calificarMust,
-          skills_nice: calificarNice,
-          responsabilidades: calificarResponsabilidades,
-          estado: 'En Búsqueda',
-          intentos: 1
-        };
-      }
-      return l;
+    const updated = await updateLead(leadParaCalificar.id, {
+      presupuesto: calificarPresupuesto,
+      skills_must: calificarMust,
+      skills_nice: calificarNice,
+      responsabilidades: calificarResponsabilidades,
+      estado: 'En Búsqueda',
+      intentos: 1
     });
 
-    localStorage.setItem('pipeline_reclutamiento', JSON.stringify(pipelineActualizado));
-    setLeads(pipelineActualizado);
+    if (updated) {
+      setLeads(leads.map(l => l.id === leadParaCalificar.id ? updated : l));
+    }
     setLeadParaCalificar(null);
     setCalificarPresupuesto(''); setCalificarMust(''); setCalificarNice(''); setCalificarResponsabilidades('');
   };
@@ -102,9 +97,10 @@ export default function LeadsView() {
     });
 
     setLeadSeleccionado({ ...leadSeleccionado, candidatos: candidatosActualizados });
+    setLeads(leads.map(l => l.id === leadSeleccionado.id ? { ...l, candidatos: candidatosActualizados } : l));
   };
 
-  const finalizarEvaluacionTerna = () => {
+  const finalizarEvaluacionTerna = async () => {
     if (!leadSeleccionado) return;
 
     const tieneAprobado = leadSeleccionado.candidatos.some((c: any) => c.status_decision === 'aprobado');
@@ -124,40 +120,28 @@ export default function LeadsView() {
       return c;
     });
 
-    const pipelineActualizado = leads.map((l) => {
-      if (l.id === leadSeleccionado.id) {
-        if (tieneAprobado) {
-          return {
-            ...l,
-            estado: 'Contratado',
-            candidatos: candidatosProcesados
-          };
-        } else {
-          return {
-            ...l,
-            estado: 'Reclutamiento - Segundo Intento',
-            intentos: (l.intentos || 1) + 1,
-            feedback_comercial: feedbackTexto,
-            candidatos: []
-          };
-        }
-      }
-      return l;
-    });
-
-    if (!tieneAprobado) {
-      const datosGlobalesLimpios = pipelineActualizado.map((leadItem) => {
-        if (leadItem.id === leadSeleccionado.id) {
-          return { ...leadItem, historico_candidatos_rechazados: candidatosProcesados };
-        }
-        return leadItem;
+    if (tieneAprobado) {
+      const updated = await updateLead(leadSeleccionado.id, {
+        estado: 'Contratado',
+        candidatos: candidatosProcesados
       });
-      localStorage.setItem('pipeline_reclutamiento', JSON.stringify(datosGlobalesLimpios));
-      setLeads(datosGlobalesLimpios);
+      if (updated) {
+        setLeads(leads.map(l => l.id === leadSeleccionado.id ? updated : l));
+      }
     } else {
-      localStorage.setItem('pipeline_reclutamiento', JSON.stringify(pipelineActualizado));
-      setLeads(pipelineActualizado);
+      const updated = await updateLead(leadSeleccionado.id, {
+        estado: 'Reclutamiento - Segundo Intento',
+        intentos: (leadSeleccionado.intentos || 1) + 1,
+        feedback_comercial: feedbackTexto,
+        historico_candidatos_rechazados: candidatosProcesados,
+        candidatos: []
+      });
+      if (updated) {
+        setLeads(leads.map(l => l.id === leadSeleccionado.id ? updated : l));
+      }
     }
+
+    await upsertCandidates(leadSeleccionado.id, candidatosProcesados);
 
     setFeedbackTexto('');
     setLeadSeleccionado(null);

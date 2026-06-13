@@ -1,14 +1,20 @@
 import { Navigate, Outlet } from 'react-router';
+import { useAuth } from '@/lib/auth';
 
 export default function ProtectedRoute() {
-    // Verificamos si la sesión de administrador está activa
-    const isAdmin = localStorage.getItem('admin_session') === 'active';
+  const { user, loading } = useAuth();
 
-    // Si no eres admin, te redirige a la pantalla de login administrativo
-    if (!isAdmin) {
-        return <Navigate to="/login" replace />;
-    }
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg)]">
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[var(--color-primary)] border-t-transparent" />
+      </div>
+    );
+  }
 
-    // Si eres admin, te deja ver las vistas privadas (Dashboard / Leads)
-    return <Outlet />;
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
 }
